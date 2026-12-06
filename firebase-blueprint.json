@@ -1,0 +1,138 @@
+{
+  "entities": {
+    "EventSummary": {
+      "title": "EventSummary",
+      "description": "High-level Secret Santa 2026 event configuration synced by the organiser (no assignments stored).",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Event display title."
+        },
+        "eventDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "minLength": 10,
+          "maxLength": 10,
+          "description": "Target exchange date in YYYY-MM-DD format."
+        },
+        "drawCompleted": {
+          "type": "boolean",
+          "description": "Whether the secret draw has been executed."
+        },
+        "participantCount": {
+          "type": "integer",
+          "description": "Total number of participants in the exchange."
+        },
+        "revealedCount": {
+          "type": "integer",
+          "description": "Aggregate count of participants who have revealed their match."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase UID of the organiser."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp."
+        }
+      },
+      "required": [
+        "title",
+        "eventDate",
+        "drawCompleted",
+        "participantCount",
+        "revealedCount",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ParticipantProfile": {
+      "title": "ParticipantProfile",
+      "description": "Non-secret participant registration and wishlist metadata synced for organiser audit (no access codes or assignments).",
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent event identifier."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Canonical participant name."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional preferred display name."
+        },
+        "isRegistered": {
+          "type": "boolean",
+          "description": "Whether participant completed their profile."
+        },
+        "hasRevealed": {
+          "type": "boolean",
+          "description": "Whether participant has revealed their match."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase UID of the organiser."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "eventId",
+        "name",
+        "isRegistered",
+        "hasRevealed",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": {
+        "$ref": "#/entities/EventSummary"
+      },
+      "description": "Admin role marker documents managed outside client writes."
+    },
+    "/events/{eventId}": {
+      "schema": {
+        "$ref": "#/entities/EventSummary"
+      },
+      "description": "Organiser-scoped event configuration and aggregate counts."
+    },
+    "/events/{eventId}/participants/{participantId}": {
+      "schema": {
+        "$ref": "#/entities/ParticipantProfile"
+      },
+      "description": "Organiser-scoped participant directory without secret assignments or access codes."
+    }
+  }
+}

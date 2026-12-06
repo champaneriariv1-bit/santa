@@ -1,0 +1,6 @@
+{
+  "name": "santa. — Secret Santa 2026",
+  "description": "A luxury editorial Secret Santa exchange for 15 participants on 19 December 2026.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

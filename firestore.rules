@@ -1,0 +1,137 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() && request.auth.token.email == 'champaneriariv1@gmail.com';
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        isBootstrappedAdmin() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidEventSummary(data) {
+      return data.keys().hasAll([
+          'title', 'eventDate', 'drawCompleted',
+          'participantCount', 'revealedCount', 'ownerUid',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'eventDate', 'drawCompleted',
+          'participantCount', 'revealedCount', 'ownerUid',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.eventDate is string && data.eventDate.size() == 10 &&
+        data.eventDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.drawCompleted is bool &&
+        data.participantCount is int && data.participantCount >= 0 && data.participantCount <= 100 &&
+        data.revealedCount is int && data.revealedCount >= 0 && data.revealedCount <= 100 &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidParticipantProfile(data, eventId) {
+      return data.keys().hasAll([
+          'eventId', 'name', 'isRegistered', 'hasRevealed',
+          'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'eventId', 'name', 'displayName', 'isRegistered', 'hasRevealed',
+          'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.eventId == eventId &&
+        isValidId(data.eventId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 80)) &&
+        data.isRegistered is bool &&
+        data.hasRevealed is bool &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /admins/{uid} {
+      allow get: if isSignedIn() && request.auth.uid == uid && isValidId(uid);
+      allow list, write: if false;
+    }
+
+    match /events/{eventId} {
+      allow get: if isAdmin() && isValidId(eventId);
+      allow list: if isAdmin() && existing().ownerUid == request.auth.uid;
+      allow create: if isAdmin() &&
+        isValidId(eventId) &&
+        isValidEventSummary(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(eventId) &&
+        isValidEventSummary(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'eventDate', 'drawCompleted',
+          'participantCount', 'revealedCount', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(eventId) && existing().ownerUid == request.auth.uid;
+
+      match /participants/{participantId} {
+        allow get: if isAdmin() && isValidId(eventId) && isValidId(participantId) &&
+          get(/databases/$(database)/documents/events/$(eventId)).data.ownerUid == request.auth.uid;
+        allow list: if isAdmin() && isValidId(eventId) &&
+          existing().ownerUid == request.auth.uid &&
+          get(/databases/$(database)/documents/events/$(eventId)).data.ownerUid == request.auth.uid;
+        allow create: if isAdmin() &&
+          isValidId(eventId) &&
+          isValidId(participantId) &&
+          exists(/databases/$(database)/documents/events/$(eventId)) &&
+          get(/databases/$(database)/documents/events/$(eventId)).data.ownerUid == request.auth.uid &&
+          isValidParticipantProfile(incoming(), eventId) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isAdmin() &&
+          isValidId(eventId) &&
+          isValidId(participantId) &&
+          get(/databases/$(database)/documents/events/$(eventId)).data.ownerUid == request.auth.uid &&
+          isValidParticipantProfile(incoming(), eventId) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'displayName', 'isRegistered', 'hasRevealed', 'updatedAt'
+          ]);
+        allow delete: if isAdmin() &&
+          isValidId(eventId) &&
+          isValidId(participantId) &&
+          existing().ownerUid == request.auth.uid;
+      }
+    }
+  }
+}
